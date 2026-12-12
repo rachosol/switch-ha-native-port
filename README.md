@@ -1,5 +1,14 @@
 # Switch HA Native
 
+[![Release](https://img.shields.io/github/v/release/rachosol/switch-ha-native-port?label=release)](https://github.com/rachosol/switch-ha-native-port/releases/latest)
+[![Build installer](https://github.com/rachosol/switch-ha-native-port/actions/workflows/build-installer.yml/badge.svg)](https://github.com/rachosol/switch-ha-native-port/actions/workflows/build-installer.yml)
+[![License](https://img.shields.io/github/license/rachosol/switch-ha-native-port)](LICENSE)
+[![Atmosphère](https://img.shields.io/badge/Atmosph%C3%A8re-1.10.1-blue)](#compatibility)
+[![Firmware](https://img.shields.io/badge/firmware-21.1.0-red)](#compatibility)
+[![Home Assistant MQTT](https://img.shields.io/badge/Home%20Assistant-MQTT-41BDF5?logo=homeassistant&logoColor=white)](#set-up-mqtt-in-home-assistant)
+
+**English** · [Español](#español)
+
 ## English
 
 Native Stratosphere MQTT telemetry for Nintendo Switch and Home Assistant.
@@ -8,6 +17,15 @@ Maintained by [rachosol](https://github.com/rachosol). This is a focused port
 based on the ideas and assets of [ErSeraph's Switch Assistant](https://github.com/ErSeraph/switch-assistant).
 The upstream MIT license is included in [LICENSE](LICENSE), with attribution in
 [NOTICE.md](NOTICE.md).
+
+### Download
+
+Get `switch-ha-native.nro` from the
+[latest release](https://github.com/rachosol/switch-ha-native-port/releases/latest)
+(SHA-256 checksums are attached), copy it to `switch/switch-ha-native/` on the
+SD card and launch it from the Homebrew Menu. Pair it with the
+[Nintendo Switch Card](https://github.com/rachosol/nintendo-switch-card) for
+the Home Assistant dashboard.
 
 ### What it installs
 
@@ -46,12 +64,75 @@ git submodule update --init --recursive
 make
 ```
 
-The GitHub-ready executable is written to `dist/switch-ha-native.nro`. To use
-the tested local Atmosphere-libs checkout instead of the submodule:
+The GitHub-ready executable is written to `dist/switch-ha-native.nro`. GitHub
+Actions (`.github/workflows/build-installer.yml`) rebuilds only the installer,
+embedding the committed sysmodule `installer/romfs/switch-ha-native.nsp`, and
+uploads the NRO as an artifact. To use the tested local Atmosphere-libs
+checkout instead of the submodule:
 
 ```sh
 make ATMOSPHERE_LIBS=/path/to/Atmosphere-libs
 ```
+
+### Releasing
+
+Releases are cut by hand from a commit whose NRO was built by GitHub Actions,
+so the published file is exactly the one tested on the console:
+
+1. Bump `APP_VERSION` in `installer/Makefile` (and rebuild the sysmodule
+   locally only if `sysmodule/` changed, committing the new
+   `installer/romfs/switch-ha-native.nsp`).
+2. Push the branch and wait for **Build installer** to pass. Download its
+   `switch-ha-native-installer` artifact and copy the NRO to
+   `dist/switch-ha-native.nro`; commit and push.
+3. Test that NRO on a console (install, full restart, telemetry in Home
+   Assistant) and note the firmware and Atmosphère versions.
+4. Build the assets from the committed files (`git show` keeps
+   `titles.txt` with LF line endings) and publish the release:
+
+   ```sh
+   v=1.1.0; mkdir -p rel
+   git show HEAD:dist/switch-ha-native.nro > rel/switch-ha-native.nro
+   git show HEAD:home-assistant/titles.txt > rel/titles.txt
+   (cd rel && sha256sum switch-ha-native.nro titles.txt > SHA256SUMS.txt)
+   gh release create "v$v" --target main --title "v$v" --notes-file notes.md \
+     rel/switch-ha-native.nro rel/titles.txt rel/SHA256SUMS.txt
+   ```
+
+   The notes state what changed, the sysmodule and NRO SHA-256 prefixes, and
+   the tested firmware/Atmosphère. Never attach a `config.ini` or credentials.
+5. Download the published NRO and compare its SHA-256 with `dist/`.
+
+### Updating this README
+
+- **Languages.** The README is bilingual: **English first, Spanish second**,
+  with the same sections in the same order, each starting with the language
+  switcher (`**English** · [Español](#español)`). Change both in the same
+  commit; the Spanish text is a translation, not a summary. Headings change the
+  anchors used by the badges and switcher: update those links when renaming a
+  heading. A new language gets its own section in the same order and an entry
+  in both switchers.
+- **Badges** (top of the file, in this order): latest release, *Build
+  installer* workflow, license, tested Atmosphère, tested firmware and Home
+  Assistant MQTT. Release, build and license update themselves; the
+  Atmosphère and firmware badges are static and must match *Compatibility*
+  (change them only after testing on a console). Use shields.io or GitHub
+  workflow badges only, each linking to its source.
+- Update it in the same commit as the change it describes: installer
+  behaviour (*What it installs*), firmware/Atmosphère actually tested
+  (*Compatibility*: only versions verified on a console), build or CI steps
+  (*Build*, *Releasing*), files on the SD card, published entities, and the
+  game-name flow with the Nintendo Switch Card.
+- Mention version numbers only where they matter (for example "since
+  installer 1.1.0") and link the latest release instead of hard-coding
+  download URLs.
+- Never include real hosts, usernames, passwords or tokens: use the
+  placeholders already shown (`192.168.1.10`, `switch_ha`,
+  `replace-with-a-long-unique-password`).
+- Keep the attribution to the upstream project and the links to
+  [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+- Before pushing, check that every relative link resolves (`home-assistant/`,
+  `dist/`, workflow paths) and that code blocks still match the files.
 
 ### Switch configuration
 
@@ -135,12 +216,22 @@ explains broker installation, integration setup, and additional logins.
 
 ## Español
 
+[English](#english) · **Español**
+
 Telemetría MQTT nativa de Stratosphere para Nintendo Switch y Home Assistant.
 
 Mantenido por [rachosol](https://github.com/rachosol). Es un port enfocado,
 basado en las ideas y los recursos de [Switch Assistant de ErSeraph](https://github.com/ErSeraph/switch-assistant).
 La licencia MIT original se incluye en [LICENSE](LICENSE), con atribución en
 [NOTICE.md](NOTICE.md).
+
+### Descarga
+
+Descarga `switch-ha-native.nro` del
+[último release](https://github.com/rachosol/switch-ha-native-port/releases/latest)
+(incluye las sumas SHA-256), cópialo a `switch/switch-ha-native/` en la SD e
+inícialo desde Homebrew Menu. Para el panel de Home Assistant, úsalo junto con
+la [Nintendo Switch Card](https://github.com/rachosol/nintendo-switch-card).
 
 ### Qué instala
 
@@ -180,12 +271,69 @@ git submodule update --init --recursive
 make
 ```
 
-El ejecutable listo para GitHub se genera en `dist/switch-ha-native.nro`. Para
-usar la copia local verificada de Atmosphere-libs en vez del submódulo:
+El ejecutable listo para GitHub se genera en `dist/switch-ha-native.nro`.
+GitHub Actions (`.github/workflows/build-installer.yml`) recompila solo el
+instalador, con el sysmodule ya incluido en `installer/romfs/switch-ha-native.nsp`,
+y publica el NRO como artefacto. Para usar la copia local verificada de
+Atmosphere-libs en vez del submódulo:
 
 ```sh
 make ATMOSPHERE_LIBS=/ruta/a/Atmosphere-libs
 ```
+
+### Publicar un release
+
+Los releases se crean a mano desde un commit cuyo NRO compiló GitHub Actions,
+para que el archivo publicado sea exactamente el probado en la consola:
+
+1. Sube `APP_VERSION` en `installer/Makefile` (recompila el sysmodule en local
+   solo si cambió `sysmodule/` y haz commit del nuevo
+   `installer/romfs/switch-ha-native.nsp`).
+2. Haz push de la rama y espera a que **Build installer** pase. Descarga su
+   artefacto `switch-ha-native-installer`, copia el NRO a
+   `dist/switch-ha-native.nro`, haz commit y push.
+3. Prueba ese NRO en una consola (instalar, reiniciar por completo, telemetría
+   en Home Assistant) y anota las versiones de firmware y Atmosphère.
+4. Genera los archivos desde lo que está en el commit (`git show` conserva
+   `titles.txt` con saltos de línea LF) y publica el release con los comandos
+   de la sección en inglés (`gh release create` con el NRO, `titles.txt` y
+   `SHA256SUMS.txt`).
+   Las notas indican qué cambió, los prefijos SHA-256 del sysmodule y del NRO,
+   y el firmware/Atmosphère probados. Nunca adjuntes un `config.ini` ni
+   credenciales.
+5. Descarga el NRO publicado y compara su SHA-256 con el de `dist/`.
+
+### Actualizar este README
+
+- **Idiomas.** El README es bilingüe: **primero inglés, luego español**, con
+  las mismas secciones en el mismo orden, cada una empezando por el selector de
+  idioma (`[English](#english) · **Español**`). Cambia ambas en el mismo
+  commit; el español es una traducción, no un resumen. Los títulos definen los
+  anclajes que usan los badges y el selector: actualiza esos enlaces al
+  renombrar un título. Un idioma nuevo lleva su propia sección en el mismo
+  orden y una entrada en ambos selectores.
+- **Badges** (arriba del archivo, en este orden): último release, workflow
+  *Build installer*, licencia, Atmosphère probado, firmware probado y Home
+  Assistant MQTT. Release, compilación y licencia se actualizan solos; los de
+  Atmosphère y firmware son fijos y deben coincidir con *Compatibilidad*
+  (cámbialos solo tras probar en una consola). Usa solo shields.io o badges de
+  workflows de GitHub, cada uno enlazado a su origen.
+- Actualízalo en el mismo commit que el cambio que describe: comportamiento
+  del instalador (*Qué instala*), firmware/Atmosphère realmente probados
+  (*Compatibilidad*: solo versiones verificadas en una consola), compilación o
+  CI (*Compilación*, *Publicar un release*), archivos de la SD, entidades
+  publicadas y el flujo de nombres de juegos con la Nintendo Switch Card.
+- Menciona números de versión solo donde importan (por ejemplo "desde el
+  instalador 1.1.0") y enlaza el último release en vez de fijar URLs de
+  descarga.
+- Nunca incluyas hosts, usuarios, contraseñas ni tokens reales: usa los
+  marcadores que ya aparecen (`192.168.1.10`, `switch_ha`,
+  `replace-with-a-long-unique-password`).
+- Conserva la atribución al proyecto original y los enlaces a
+  [LICENSE](LICENSE) y [NOTICE.md](NOTICE.md).
+- Antes de hacer push, comprueba que todos los enlaces relativos funcionan
+  (`home-assistant/`, `dist/`, rutas del workflow) y que los bloques de código
+  coinciden con los archivos.
 
 ### Configuración de Switch
 
