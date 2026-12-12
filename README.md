@@ -13,9 +13,10 @@ The upstream MIT license is included in [LICENSE](LICENSE), with attribution in
 
 Launch `switch-ha-native.nro` from the Homebrew Menu. It installs the native
 sysmodule at `atmosphere/contents/00FF000053484102/exefs.nsp`, creates the
-required `flags/boot2.flag`, and uses `switch/switch-ha-native/` for the NRO,
-`titles.txt`, and `config.ini`. Existing configuration and title database are
-never overwritten. Restart the console completely after installation.
+required `flags/boot2.flag`, and uses `switch/switch-ha-native/` for the NRO
+and `config.ini`. An existing configuration is never overwritten. Since
+installer 1.1.0 it no longer creates a `titles.txt`: game names are resolved in
+Home Assistant (see below). Restart the console completely after installation.
 
 On first use, the installer creates a blank MQTT template and does not modify
 an existing configuration. The sysmodule uses its built-in client ID and the
@@ -70,21 +71,27 @@ installer migrates a legacy `switch-ha` configuration without `mqtt_host`, it
 preserves the previous validated broker host for compatibility; newly created
 templates never receive a host automatically.
 
-### Add a missing game title
+### Game names live in Home Assistant
 
-`switch/switch-ha-native/titles.txt` is preserved during program updates. To
-add a game not included in the database, edit that file on a computer and add
-one line using the exact format below:
+The console publishes the running game's 16-digit Title ID
+(`current_game_id`); names are resolved in Home Assistant, so adding or
+correcting one never requires removing the SD card:
 
-```text
-0100ABCDEF123000;My Game Title
-```
+1. **Official list:** copy [`home-assistant/titles.txt`](home-assistant/titles.txt)
+   (about 17,700 titles, one `TitleID;Name` line each, UTF-8) to
+   `/config/nintendo_switch/titles.txt`. Home Assistant looks the current
+   Title ID up in it only when the game changes (a `shell_command` with `awk`).
+2. **Own catalog** for homebrew, ports and corrections, edited from the
+   [Nintendo Switch Card](https://github.com/rachosol/nintendo-switch-card)
+   by pressing and holding the game. It takes priority over the official list.
 
-Use the game's 16-character hexadecimal Title ID, followed by a semicolon and
-the desired display name. Save the file as UTF-8 text. The reader also accepts
-the colon (`:`) separator used by some existing title databases, and accepts a
-final line without a trailing newline. Because the installer never overwrites
-an existing `titles.txt`, custom entries survive updates.
+The card repository's
+[`examples/game_catalog.yaml`](https://github.com/rachosol/nintendo-switch-card/blob/main/examples/game_catalog.yaml)
+package sets up both and a `sensor.nintendo_switch_current_game_name` for
+automations. The sysmodule still reads `switch/switch-ha-native/titles.txt` if
+one is present (`;` or `:` separator) and otherwise publishes the Title ID as
+the game name; installers before 1.1.0 created that file, and it can be
+deleted once Home Assistant resolves the names.
 
 ### Set up MQTT in Home Assistant
 
@@ -139,9 +146,11 @@ La licencia MIT original se incluye en [LICENSE](LICENSE), con atribución en
 
 Inicia `switch-ha-native.nro` desde Homebrew Menu. Instala el sysmodule nativo
 en `atmosphere/contents/00FF000053484102/exefs.nsp`, crea el `boot2.flag`
-requerido en `flags/boot2.flag` y usa `switch/switch-ha-native/` para el NRO, `titles.txt` y
-`config.ini`. Nunca sobrescribe una configuración ni una base de títulos
-existente. Reinicia completamente la consola después de instalar.
+requerido en `flags/boot2.flag` y usa `switch/switch-ha-native/` para el NRO y
+`config.ini`. Nunca sobrescribe una configuración existente. Desde el
+instalador 1.1.0 ya no crea `titles.txt`: los nombres de los juegos se
+resuelven en Home Assistant (ver abajo). Reinicia completamente la consola
+después de instalar.
 
 En el primer uso, el instalador crea una plantilla MQTT vacía y no modifica una
 configuración existente. El sysmodule usa su client ID integrado y el prefijo
@@ -197,22 +206,28 @@ de `switch-ha` sin `mqtt_host`, conserva el broker validado previamente por
 compatibilidad; las plantillas creadas desde cero nunca reciben un host
 automáticamente.
 
-### Añadir el título de un juego faltante
+### Los nombres de los juegos viven en Home Assistant
 
-`switch/switch-ha-native/titles.txt` se conserva durante las actualizaciones
-del programa. Para añadir un juego que no está en la base de datos, edita ese
-archivo en un computador y agrega una línea con este formato exacto:
+La consola publica el Title ID de 16 dígitos del juego (`current_game_id`) y
+Home Assistant resuelve el nombre, así que añadir o corregir uno nunca obliga a
+sacar la SD:
 
-```text
-0100ABCDEF123000;Título de mi juego
-```
+1. **Lista oficial:** copia [`home-assistant/titles.txt`](home-assistant/titles.txt)
+   (unos 17.700 títulos, una línea `TitleID;Nombre` en UTF-8) a
+   `/config/nintendo_switch/titles.txt`. Home Assistant busca el Title ID solo
+   cuando cambia el juego (un `shell_command` con `awk`).
+2. **Catálogo propio** para homebrew, ports y correcciones, que se edita desde
+   la [Nintendo Switch Card](https://github.com/rachosol/nintendo-switch-card)
+   manteniendo presionado el juego. Tiene prioridad sobre la lista oficial.
 
-Usa el Title ID hexadecimal de 16 caracteres del juego, seguido de punto y
-coma y el nombre que deseas mostrar. Guarda el archivo como texto UTF-8. El
-lector también acepta el separador de dos puntos (`:`) usado por algunas bases
-de títulos existentes y una última línea sin salto final. Como el instalador
-nunca sobrescribe un `titles.txt` existente, las entradas propias se conservan
-tras las actualizaciones.
+El paquete
+[`examples/game_catalog.yaml`](https://github.com/rachosol/nintendo-switch-card/blob/main/examples/game_catalog.yaml)
+del repositorio de la tarjeta configura ambos y un
+`sensor.nintendo_switch_current_game_name` para automatizaciones. El sysmodule
+todavía lee `switch/switch-ha-native/titles.txt` si existe (separador `;` o `:`)
+y, si no, publica el Title ID como nombre; los instaladores anteriores a 1.1.0
+creaban ese archivo, que se puede borrar cuando Home Assistant ya resuelve los
+nombres.
 
 ### Configurar MQTT en Home Assistant
 

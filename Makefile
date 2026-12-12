@@ -10,7 +10,7 @@ sysmodule:
 $(SYS_NSP):
 	$(MAKE) -C sysmodule ATMOSPHERE_LIBS="$(ATMOSPHERE_LIBS)"
 installer: $(INSTALLER_NRO)
-$(INSTALLER_NRO): $(SYS_NSP) installer/source/main.c installer/source/resources.s installer/romfs/titles.txt installer/assets/icon.jpg
+$(INSTALLER_NRO): $(SYS_NSP) installer/source/main.c installer/source/resources.s installer/assets/icon.jpg
 	cp $(SYS_NSP) installer/romfs/switch-ha-native.nsp
 	$(MAKE) -C installer
 $(DIST_NRO): $(INSTALLER_NRO)

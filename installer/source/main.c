@@ -13,15 +13,11 @@
 #define LEGACY_BOOT_FLAG_PATH CONTENTS_DIR "/boot2.flag"
 #define APP_DIR "sdmc:/switch/switch-ha-native"
 #define CONFIG_PATH APP_DIR "/config.ini"
-#define TITLES_PATH APP_DIR "/titles.txt"
 #define LEGACY_APP_DIR "sdmc:/switch/switch-ha"
 #define LEGACY_CONFIG_PATH LEGACY_APP_DIR "/config.ini"
-#define LEGACY_TITLES_PATH LEGACY_APP_DIR "/titles.txt"
 
 extern const unsigned char switch_ha_native_nsp_start[];
 extern const unsigned char switch_ha_native_nsp_end[];
-extern const unsigned char switch_ha_titles_txt_start[];
-extern const unsigned char switch_ha_titles_txt_end[];
 
 static bool ensure_dir(const char *path) {
     if (mkdir(path, 0777) == 0) return true;
@@ -91,12 +87,6 @@ static bool create_config(void) {
     return write_file(CONFIG_PATH, config, sizeof(config) - 1);
 }
 
-static bool install_or_preserve(const char *destination_path, const char *legacy_path, const void *data, size_t size) {
-    if (file_exists(destination_path)) return true;
-    if (file_exists(legacy_path)) return copy_file(legacy_path, destination_path);
-    return write_file(destination_path, data, size);
-}
-
 int main(int argc, char *argv[]) {
     consoleInit(NULL);
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
@@ -120,9 +110,11 @@ int main(int argc, char *argv[]) {
             (size_t)(switch_ha_native_nsp_end - switch_ha_native_nsp_start));
         const bool boot_flag = sysmodule && write_file(BOOT_FLAG_PATH, "", 0);
         if (boot_flag) remove(LEGACY_BOOT_FLAG_PATH);
-        const bool titles = boot_flag && install_or_preserve(TITLES_PATH, LEGACY_TITLES_PATH,
-            switch_ha_titles_txt_start, (size_t)(switch_ha_titles_txt_end - switch_ha_titles_txt_start));
-        bool config = titles;
+        /* Game names live in Home Assistant (home-assistant/ in the repository):
+         * the installer no longer creates titles.txt. An existing one is left
+         * untouched and the sysmodule still reads it if present. */
+        if (boot_flag) printf("Nombres de juegos: en Home Assistant (titles.txt no se crea).\n");
+        bool config = boot_flag;
         bool config_created = false;
         if (config) {
             FILE *existing = fopen(CONFIG_PATH, "rb");

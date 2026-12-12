@@ -4,7 +4,7 @@ SOURCES := source
 INCLUDES := include
 APP_TITLE := Switch HA Native
 APP_AUTHOR := rachosol
-APP_VERSION := 1.0.0
+APP_VERSION := 1.1.0
 APP_ICON := $(CURDIR)/assets/icon.jpg
 
 ifeq ($(strip $(DEVKITPRO)),)

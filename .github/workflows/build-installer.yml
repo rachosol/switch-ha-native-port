@@ -1,0 +1,34 @@
+name: Build installer
+
+# Builds the installer NRO with the prebuilt sysmodule committed in
+# installer/romfs/switch-ha-native.nsp (rebuilding the sysmodule needs
+# Atmosphere-libs and is done locally, see README).
+on:
+  push:
+    paths:
+      - "installer/**"
+      - ".github/workflows/build-installer.yml"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build installer
+        run: make -C installer
+      - name: Check the installer no longer embeds a title database
+        run: |
+          ! grep -q "switch_ha_titles_txt" installer/source/resources.s
+          size=$(stat -c %s installer/switch-ha-native.nro)
+          echo "NRO size: $size bytes"
+          test "$size" -lt 700000
+      - name: Checksum
+        run: sha256sum installer/switch-ha-native.nro installer/romfs/switch-ha-native.nsp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: switch-ha-native-installer
+          path: installer/switch-ha-native.nro
