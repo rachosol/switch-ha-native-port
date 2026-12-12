@@ -94,9 +94,27 @@ mqtt_password=
 - `mqtt_port` é `1883` por padrão. A conexão é TCP sem criptografia (sem TLS), então use um broker em uma rede local confiável.
 - Client ID, usuário e senha juntos não podem passar de 111 caracteres, porque o pacote de conexão usa um comprimento de um único byte.
 - Chaves opcionais: `mqtt_client_id` (padrão `switch-ha-native`; também define o ID do dispositivo e dos tópicos) e `mqtt_topic_prefix` (o prefixo de discovery, padrão `homeassistant`).
-- Uma configuração migrada do layout anterior `switch-ha` sem a linha `mqtt_host` mantém, por compatibilidade, o host do broker embutido nesse layout; modelos novos nunca recebem um host automaticamente.
+- Não há broker embutido (removido na 1.2.0): cada instalação precisa do seu próprio `mqtt_host`.
 
 Nunca faça commit nem compartilhe um `config.ini` com credenciais reais.
+
+#### Atualizações e `config.ini`
+
+- Instalar ou atualizar nunca altera um valor de um `config.ini` existente.
+- Desde o instalador 1.2.0, se faltar uma chave obrigatória (`mqtt_host`, `mqtt_username`, `mqtt_password`), o instalador a acrescenta **vazia** no fim do arquivo e a mostra na tela. Preencha-a antes de reiniciar o console: sem ela nenhuma telemetria é enviada.
+- **Atualizando da 1.1.0 ou anterior:** configurações migradas do layout antigo `switch/switch-ha/` podem não ter a linha `mqtt_host`; os sysmodules anteriores usavam então um endereço de broker escrito no código. Essa alternativa não existe mais, então confira se o seu `config.ini` tem `mqtt_host=<IPv4 do seu broker>` antes de instalar a 1.2.0.
+- O arquivo de status `switch/.switch-ha-native-status.ini` informa o resultado em `mqtt_config_result`:
+
+| Valor | Significado |
+| :---: | :--- |
+| `0` | Configuração completa |
+| `-1` | `config.ini` não encontrado |
+| `-2` | `config.ini` vazio, com 1 KiB ou mais, ou ilegível |
+| `-3` | `mqtt_host` ausente ou vazio |
+| `-4` | `mqtt_username` ausente ou vazio |
+| `-5` | `mqtt_password` ausente ou vazio |
+
+Qualquer mudança futura nas chaves do `config.ini` é indicada nas notas do release e nesta seção (veja [docs/MAINTAINING.md](../MAINTAINING.md#changes-that-affect-configini), em inglês).
 
 ### Configurar o MQTT no Home Assistant
 
@@ -157,7 +175,7 @@ Outras versões de Atmosphère, firmware ou Home Assistant não foram testadas; 
 - **Cliente MQTT:** uma implementação mínima de MQTT 3.1.1. A cada 30 segundos abre uma conexão TCP, envia `CONNECT` (clean session, usuário e senha, keep-alive de 30 s), aguarda o `CONNACK`, publica todos os registros de discovery e estados com retain e QoS 0, e fecha o socket. Não há TLS, nem assinaturas, nem tópico de disponibilidade.
 - **Discovery do Home Assistant:** tópicos de configuração `homeassistant/<component>/<id>/<entity>/config` (prefixo configurável com `mqtt_topic_prefix`) e tópicos de estado `switch_ha/<id>/<entity>`.
 - **Instalador:** C sobre libnx, em `installer/`. O `switch-ha-native.nsp` do sysmodule é embutido com `.incbin` a partir de `installer/romfs/` e gravado no cartão SD.
-- **CI:** GitHub Actions ([`build-installer.yml`](../../.github/workflows/build-installer.yml)) compila o instalador no contêiner `devkitpro/devkita64` e envia o NRO como artefato.
+- **CI:** GitHub Actions ([`build-installer.yml`](../../.github/workflows/build-installer.yml)) compila o sysmodule (Atmosphere-libs fixado em `6cc765fc`) e o instalador no contêiner `devkitpro/devkita64`, e envia o NSP e o NRO como artefato.
 
 ---
 
@@ -178,7 +196,7 @@ make ATMOSPHERE_LIBS=/caminho/para/Atmosphere-libs
 
 `make sysmodule`, `make installer` e `make clean` também estão disponíveis.
 
-O GitHub Actions recompila apenas o instalador, embutindo o `installer/romfs/switch-ha-native.nsp` versionado no repositório; o sysmodule é recompilado localmente. Os procedimentos de release e de documentação estão em [docs/MAINTAINING.md](../MAINTAINING.md) (em inglês).
+O GitHub Actions compila ambos: o sysmodule contra o Atmosphere-libs fixado em `6cc765fc` (Atmosphère 1.10.1) com uma correção de tipos da libnx de uma linha e, depois, o instalador com esse sysmodule embutido; os dois são enviados como artefato. Os procedimentos de release e de documentação estão em [docs/MAINTAINING.md](../MAINTAINING.md) (em inglês).
 
 ---
 

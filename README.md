@@ -94,9 +94,27 @@ mqtt_password=
 - `mqtt_port` defaults to `1883`. The connection is plain TCP (no TLS), so use a broker on a trusted local network.
 - Client ID, user name and password together must not exceed 111 characters, because the connect packet uses a single-byte length.
 - Optional keys: `mqtt_client_id` (default `switch-ha-native`; it also sets the device and topic ID) and `mqtt_topic_prefix` (the discovery prefix, default `homeassistant`).
-- A configuration migrated from the older `switch-ha` layout that has no `mqtt_host` line keeps that layout's built-in broker host for compatibility; new templates never receive a host automatically.
+- There is no built-in broker (removed in 1.2.0): every installation needs its own `mqtt_host`.
 
 Never commit or share a `config.ini` with real credentials.
+
+#### Updates and `config.ini`
+
+- Installing or updating never changes a value in an existing `config.ini`.
+- Since installer 1.2.0, if a required key (`mqtt_host`, `mqtt_username`, `mqtt_password`) is missing, the installer appends it **empty** at the end of the file and lists it on screen. Fill it in before restarting the console: without it no telemetry is sent.
+- **Upgrading from 1.1.0 or earlier:** configurations migrated from the old `switch/switch-ha/` layout may have no `mqtt_host` line; earlier sysmodules then used a broker address built into the code. That fallback is gone, so check that your `config.ini` has `mqtt_host=<your broker IPv4>` before installing 1.2.0.
+- The status file `switch/.switch-ha-native-status.ini` reports the result in `mqtt_config_result`:
+
+| Value | Meaning |
+| :---: | :--- |
+| `0` | Configuration complete |
+| `-1` | `config.ini` not found |
+| `-2` | `config.ini` empty, 1 KiB or larger, or unreadable |
+| `-3` | `mqtt_host` missing or empty |
+| `-4` | `mqtt_username` missing or empty |
+| `-5` | `mqtt_password` missing or empty |
+
+Any future change to the keys of `config.ini` is listed in the release notes and in this section (see [docs/MAINTAINING.md](docs/MAINTAINING.md#changes-that-affect-configini)).
 
 ### Set up MQTT in Home Assistant
 
@@ -157,7 +175,7 @@ Other Atmosphère, firmware or Home Assistant versions have not been tested; usi
 - **MQTT client:** a minimal MQTT 3.1.1 implementation. Every 30 seconds it opens a TCP connection, sends `CONNECT` (clean session, user name and password, 30 s keep-alive), waits for `CONNACK`, publishes all discovery records and states retained at QoS 0, and closes the socket. There is no TLS, no subscription and no availability topic.
 - **Home Assistant discovery:** configuration topics `homeassistant/<component>/<id>/<entity>/config` (prefix configurable with `mqtt_topic_prefix`) and state topics `switch_ha/<id>/<entity>`.
 - **Installer:** C on libnx, in `installer/`. The sysmodule's `switch-ha-native.nsp` is embedded with `.incbin` from `installer/romfs/` and written to the SD card.
-- **CI:** GitHub Actions ([`build-installer.yml`](.github/workflows/build-installer.yml)) builds the installer in the `devkitpro/devkita64` container and uploads the NRO as an artifact.
+- **CI:** GitHub Actions ([`build-installer.yml`](.github/workflows/build-installer.yml)) builds the sysmodule (Atmosphere-libs pinned to `6cc765fc`) and the installer in the `devkitpro/devkita64` container and uploads the NSP and NRO as an artifact.
 
 ---
 
@@ -178,7 +196,7 @@ make ATMOSPHERE_LIBS=/path/to/Atmosphere-libs
 
 `make sysmodule`, `make installer` and `make clean` are also available.
 
-GitHub Actions rebuilds only the installer, embedding the committed `installer/romfs/switch-ha-native.nsp`; the sysmodule is rebuilt locally. Release and documentation procedures are in [docs/MAINTAINING.md](docs/MAINTAINING.md).
+GitHub Actions builds both: the sysmodule against Atmosphere-libs pinned to `6cc765fc` (Atmosphère 1.10.1) with a one-line libnx type fix, then the installer embedding that sysmodule; both are uploaded as an artifact. Release and documentation procedures are in [docs/MAINTAINING.md](docs/MAINTAINING.md).
 
 ---
 

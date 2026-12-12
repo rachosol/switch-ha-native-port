@@ -7,13 +7,13 @@ Procedures for maintainers: cutting a release, keeping the README and its transl
 Releases are cut by hand from a commit whose NRO was built by GitHub Actions, so the published file is exactly the one tested on a console.
 
 1. **Bump the version.** Set `APP_VERSION` in `installer/Makefile`.
-2. **Rebuild the sysmodule only if `sysmodule/` changed.** CI cannot build it (it needs Atmosphere-libs), so build it locally with `make` (or `make ATMOSPHERE_LIBS=/path/to/Atmosphere-libs`) and commit the updated `installer/romfs/switch-ha-native.nsp`. If `sysmodule/` did not change, leave the committed NSP untouched.
-3. **Let CI build the installer.** Push the branch and wait for the **Build installer** workflow to pass. Download its `switch-ha-native-installer` artifact, copy the NRO to `dist/switch-ha-native.nro`, then commit and push.
+2. **Let CI build the sysmodule and the installer.** Push the branch and wait for **Build installer**. If the log shows the notice *Sysmodule differs from installer/romfs/switch-ha-native.nsp*, the sysmodule changed: download the `switch-ha-native-installer` artifact, copy its `romfs/switch-ha-native.nsp` to `installer/romfs/` and its NRO to `dist/switch-ha-native.nro`, then commit and push (the next run must report *Sysmodule matches the committed copy*).
+3. **Check `config.ini` compatibility** (see [Changes that affect `config.ini`](#changes-that-affect-configini)) and say so in the release notes.
 4. **Test on a console.** Install that NRO, restart the console completely and confirm the device and its entities update in Home Assistant. Write down the firmware, Atmosphère and Home Assistant versions used.
 5. **Build the release assets from the commit.** Use `git show` rather than copying from the working tree: `home-assistant/titles.txt` is marked `-text` in `.gitattributes`, and `git show` keeps it byte-for-byte with LF line endings.
 
    ```sh
-   v=1.1.0; mkdir -p rel
+   v=1.2.0; mkdir -p rel
    git show HEAD:dist/switch-ha-native.nro > rel/switch-ha-native.nro
    git show HEAD:home-assistant/titles.txt > rel/titles.txt
    (cd rel && sha256sum switch-ha-native.nro titles.txt > SHA256SUMS.txt)
@@ -31,6 +31,19 @@ Releases are cut by hand from a commit whose NRO was built by GitHub Actions, so
    ```
 
 7. **Update the documentation** if the tested versions or behaviour changed (see below).
+
+## Changes that affect `config.ini`
+
+`config.ini` lives on the user's SD card and is never shipped, so every change to it must work for installations that already exist:
+
+- **Never rename or repurpose a key** without a migration in the installer that keeps the old value.
+- **Never overwrite a value.** The installer only creates a missing file from the template or appends missing required keys **empty** (`ensure_required_keys()` in `installer/source/main.c`, since 1.2.0). A new required key must be added to `REQUIRED_KEYS` there and to the template in `create_config()`.
+- **No built-in defaults for site-specific values** (broker address, credentials). Defaults are allowed only for generic values (`mqtt_port=1883`, `mqtt_topic_prefix=homeassistant`, `mqtt_client_id=switch-ha-native`).
+- **Report problems in the status file.** `LoadMqttCredentials()` returns a `ConfigResult` that is written as `mqtt_config_result`; a new failure reason gets a new negative code, documented in the README table in all languages.
+- **Tell the user.** The release notes and the README section *Updates and `config.ini`* (all languages) list what changed, what the installer does automatically and what the user must fill in before restarting.
+- **Test the upgrade path on a console:** with a complete `config.ini`, with one missing a required key, and with a legacy `switch/switch-ha/config.ini`.
+
+History: 1.2.0 removed the broker address that earlier sysmodules used when a migrated `config.ini` had no `mqtt_host` line.
 
 ## Updating the README
 
@@ -82,12 +95,12 @@ There are none yet. If added, put them in `docs/screenshots/`, reference them fr
 
 ## Continuous integration
 
-`.github/workflows/build-installer.yml` (**Build installer**) runs on pushes that touch `installer/**` or the workflow file, on pull requests, and manually (`workflow_dispatch`). In the `devkitpro/devkita64:latest` container it:
+`.github/workflows/build-installer.yml` (**Build installer**) runs on pushes that touch `installer/**`, `sysmodule/**` or the workflow file, on pull requests, and manually (`workflow_dispatch`). In the `devkitpro/devkita64:latest` container it:
 
-1. checks out the repository (without submodules);
-2. builds the installer with `make -C installer`, embedding the committed `installer/romfs/switch-ha-native.nsp` (the sysmodule is never built in CI);
+1. checks out the repository and clones Atmosphere-libs at `ATMOSPHERE_LIBS_REF` (`6cc765fc`, Atmosphère 1.10.1), applying the one-line `svcGetDebugEvent` type fix needed with current libnx;
+2. builds the sysmodule, checks that `sysmodule/source/main.cpp` contains no IPv4 literal, compares the NSP with the committed `installer/romfs/switch-ha-native.nsp` (notice if it differs) and builds the installer embedding the fresh NSP;
 3. checks that the installer no longer embeds a title database (`switch_ha_titles_txt` absent from `installer/source/resources.s`) and that the NRO is under 700,000 bytes;
 4. prints the SHA-256 of the NRO and the embedded NSP;
-5. uploads `installer/switch-ha-native.nro` as the `switch-ha-native-installer` artifact.
+5. uploads the NRO and the NSP as the `switch-ha-native-installer` artifact.
 
-Changes under `sysmodule/` alone do not trigger the workflow; they reach CI only through the committed NSP in `installer/romfs/`.
+To support a newer Atmosphère, change `ATMOSPHERE_LIBS_REF` to the matching Atmosphere-libs commit, check whether the patch is still needed, and test on a console before updating the Compatibility table and badges.
