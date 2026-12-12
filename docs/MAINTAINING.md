@@ -49,9 +49,11 @@ History: 1.2.0 removed the broker address that earlier sysmodules used when a mi
 
 ### Languages
 
-- `README.md` (English) is the source. Complete translations live in `docs/i18n/README.es.md` (Spanish) and `docs/i18n/README.pt-BR.md` (Brazilian Portuguese).
-- All three files keep the same structure: same sections, order, tables and code blocks. Translations are full translations, not summaries. Code identifiers, file paths, YAML/INI keys, entity IDs and Home Assistant UI labels stay as they are.
-- Update all three in the same commit.
+- `README.md` (English) is the source. Ten languages, like [HyperShield](https://github.com/rachosol/HyperShield): English, Spanish (`es`), Portuguese (`pt`), French (`fr`), German (`de`), Italian (`it`), Simplified Chinese (`zh-CN`), Japanese (`ja`), Korean (`ko`) and Russian (`ru`). Complete translations live in `docs/i18n/README.<code>.md`.
+- **Icon:** every README (English and all translations) starts with the project icon centred above the title (`<img src="…" width="96">`). The icon is `assets/logo.png`.
+- Release notes are written in the same ten languages: English first, then `## Español`, `## Português`, `## Français`, `## Deutsch`, `## Italiano`, `## 简体中文`, `## 日本語`, `## 한국어` and `## Русский`, separated by `---`.
+- All ten files keep the same structure: same sections, order, tables and code blocks. Translations are full translations, not summaries. Code identifiers, file paths, YAML/INI keys, entity IDs and Home Assistant UI labels stay as they are.
+- Update all ten in the same commit. The language switcher lists them in that order in every README, with the current one in `<strong>`.
 - Anchor links (badges, the license link, cross-references) must match each file's own headings under GitHub's slug rules (lower case, spaces to `-`, punctuation such as `&` removed, accented letters kept). Renaming a heading means updating the links to it.
 - Adding a language: create `docs/i18n/README.<code>.md` with the same structure and add an entry to the language switcher in **every** README, marking the current language with `<strong>`.
 
@@ -91,7 +93,7 @@ Mention version numbers only where they matter (for example "since installer 1.1
 
 ### Screenshots
 
-There are none yet. If added, put them in `docs/screenshots/`, reference them from all three languages (`docs/screenshots/...` from the root, `../screenshots/...` from `docs/i18n/`) and add a *Screenshots* section after the header.
+There are none yet. If added, put them in `docs/screenshots/`, reference them from all ten languages (`docs/screenshots/...` from the root, `../screenshots/...` from `docs/i18n/`) and add a *Screenshots* section after the header.
 
 ## Continuous integration
 
