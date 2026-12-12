@@ -1,34 +1,68 @@
 name: Build installer
 
-# Builds the installer NRO with the prebuilt sysmodule committed in
-# installer/romfs/switch-ha-native.nsp (rebuilding the sysmodule needs
-# Atmosphere-libs and is done locally, see README).
+# Builds the sysmodule against a pinned Atmosphere-libs and the installer NRO
+# that embeds it. Release flow: docs/MAINTAINING.md.
 on:
   push:
     paths:
       - "installer/**"
+      - "sysmodule/**"
       - ".github/workflows/build-installer.yml"
   pull_request:
   workflow_dispatch:
 
+env:
+  # Atmosphère 1.10.1 libraries ("ams: add enum recognition for 21.1.0"),
+  # the same base the validated console runs.
+  ATMOSPHERE_LIBS_REF: 6cc765fcaa5f83b9cd6dc5b424bae31a0f33b29f
+
 jobs:
-  installer:
+  build:
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkita64:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build installer
-        run: make -C installer
+
+      - name: Fetch Atmosphere-libs
+        run: |
+          git clone --filter=blob:none https://github.com/Atmosphere-NX/Atmosphere-libs.git "$GITHUB_WORKSPACE/Atmosphere-libs"
+          git -C "$GITHUB_WORKSPACE/Atmosphere-libs" checkout --quiet "$ATMOSPHERE_LIBS_REF"
+          # Current libnx declares svcGetDebugEvent with its own DebugEventInfo
+          # type; the 1.10.1 shim passes the ams type. Same one-line fix as the
+          # validated local build.
+          sed -i 's|R_RETURN(::svcGetDebugEvent(out_info.GetPointerUnsafe(), debug_handle));|R_RETURN(::svcGetDebugEvent(reinterpret_cast<::DebugEventInfo *>(out_info.GetPointerUnsafe()), debug_handle));|' \
+            "$GITHUB_WORKSPACE/Atmosphere-libs/libstratosphere/include/stratosphere/svc/svc_stratosphere_shims.hpp"
+          grep -q 'reinterpret_cast<::DebugEventInfo' "$GITHUB_WORKSPACE/Atmosphere-libs/libstratosphere/include/stratosphere/svc/svc_stratosphere_shims.hpp"
+
+      - name: Build sysmodule
+        run: make -C sysmodule ATMOSPHERE_LIBS="$GITHUB_WORKSPACE/Atmosphere-libs" -j"$(nproc)"
+
+      - name: Check the sysmodule has no built-in broker host
+        run: |
+          ! grep -Eq '"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"' sysmodule/source/main.cpp
+
+      - name: Build installer with the fresh sysmodule
+        run: |
+          nsp=sysmodule/out/nintendo_nx_arm64_armv8a/release/switch-ha-native.nsp
+          sha256sum "$nsp" installer/romfs/switch-ha-native.nsp
+          if cmp -s "$nsp" installer/romfs/switch-ha-native.nsp; then echo "Sysmodule matches the committed copy."; else echo "::notice::Sysmodule differs from installer/romfs/switch-ha-native.nsp: commit the artifact (docs/MAINTAINING.md)."; fi
+          cp "$nsp" installer/romfs/switch-ha-native.nsp
+          make -C installer
+
       - name: Check the installer no longer embeds a title database
         run: |
           ! grep -q "switch_ha_titles_txt" installer/source/resources.s
           size=$(stat -c %s installer/switch-ha-native.nro)
           echo "NRO size: $size bytes"
           test "$size" -lt 700000
-      - name: Checksum
+
+      - name: Checksums
         run: sha256sum installer/switch-ha-native.nro installer/romfs/switch-ha-native.nsp
+
       - uses: actions/upload-artifact@v4
         with:
           name: switch-ha-native-installer
-          path: installer/switch-ha-native.nro
+          path: |
+            installer/switch-ha-native.nro
+            installer/romfs/switch-ha-native.nsp

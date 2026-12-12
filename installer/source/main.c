@@ -56,6 +56,41 @@ static bool copy_file(const char *source_path, const char *destination_path) {
     return ok;
 }
 
+/* Keys the sysmodule requires (there is no built-in broker). Values are
+ * never touched: a missing key is appended empty and reported so the user
+ * completes it. Returns the number of keys added, or -1 on error. */
+static const char *const REQUIRED_KEYS[] = { "mqtt_host", "mqtt_username", "mqtt_password" };
+
+static bool has_key(const char *text, const char *key) {
+    const size_t len = strlen(key);
+    for (const char *line = text; line && *line; ) {
+        while (*line == '\r' || *line == '\n' || *line == ' ' || *line == '\t') ++line;
+        if (strncmp(line, key, len) == 0 && line[len] == '=') return true;
+        line = strchr(line, '\n');
+    }
+    return false;
+}
+
+static int ensure_required_keys(void) {
+    char text[1024] = {0};
+    FILE *file = fopen(CONFIG_PATH, "rb");
+    if (!file) return -1;
+    const size_t size = fread(text, 1, sizeof(text) - 1, file);
+    fclose(file);
+    int added = 0;
+    for (size_t i = 0; i < sizeof(REQUIRED_KEYS) / sizeof(REQUIRED_KEYS[0]); ++i) {
+        if (has_key(text, REQUIRED_KEYS[i])) continue;
+        file = fopen(CONFIG_PATH, "ab");
+        if (!file) return -1;
+        if (added == 0 && size > 0 && text[size - 1] != '\n') fputc('\n', file);
+        fprintf(file, "%s=\n", REQUIRED_KEYS[i]);
+        if (fclose(file) != 0) return -1;
+        printf("config.ini: falta %s; se anadio vacia, completala.\n", REQUIRED_KEYS[i]);
+        ++added;
+    }
+    return added;
+}
+
 static bool remove_tree(const char *path) {
     DIR *directory = opendir(path);
     if (!directory) return remove(path) == 0 || errno == ENOENT;
@@ -122,8 +157,14 @@ int main(int argc, char *argv[]) {
             else if (file_exists(LEGACY_CONFIG_PATH)) { config = copy_file(LEGACY_CONFIG_PATH, CONFIG_PATH); }
             else { config = create_config(); config_created = config; }
         }
+        int keys_added = 0;
+        if (config && !config_created) {
+            keys_added = ensure_required_keys();
+            if (keys_added < 0) config = false;
+        }
         const bool legacy_removed = config && remove_tree(LEGACY_APP_DIR);
-        if (config && config_created && legacy_removed) printf("\nPlantilla creada en switch/switch-ha-native/config.ini. Completa MQTT antes de reiniciar.\n");
+        if (config && keys_added > 0 && legacy_removed) printf("\nCompleta switch/switch-ha-native/config.ini antes de reiniciar: sin esas claves no se envia telemetria.\n");
+        else if (config && config_created && legacy_removed) printf("\nPlantilla creada en switch/switch-ha-native/config.ini. Completa MQTT antes de reiniciar.\n");
         else if (config && legacy_removed) printf("\nListo. Reinicia completamente la consola para activar el sysmodule.\n");
         else printf("\nError al instalar. Verifica la SD y vuelve a intentarlo.\n");
         printf("\nPulsa + para salir.\n");

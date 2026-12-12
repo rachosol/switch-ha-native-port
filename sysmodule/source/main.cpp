@@ -115,31 +115,41 @@ namespace ams {
             bsdClose(socket);
         }
 
-        bool LoadMqttCredentials(MqttCredentials *out) {
+        /* mqtt_config_result in the status file. */
+        enum ConfigResult : int {
+            ConfigResult_Ok          = 0,
+            ConfigResult_Missing     = -1, /* config.ini not found */
+            ConfigResult_Unreadable  = -2, /* empty, >= 1 KiB or read error */
+            ConfigResult_NoHost      = -3, /* mqtt_host missing or empty */
+            ConfigResult_NoUsername  = -4, /* mqtt_username missing or empty */
+            ConfigResult_NoPassword  = -5, /* mqtt_password missing or empty */
+        };
+
+        int LoadMqttCredentials(MqttCredentials *out) {
             *out = {};
             out->port = 1883;
-            /* Compatibility with the original native deployment: its config
-             * did not store the fixed broker host. A new blank template does
-             * contain mqtt_host= and therefore deliberately clears this. */
-            util::TSNPrintf(out->host, sizeof(out->host), "10.0.0.248");
+            /* No built-in broker: mqtt_host, mqtt_username and mqtt_password
+             * must all be present in config.ini (see README, "Switch
+             * configuration"). The result code is reported in the status file
+             * as mqtt_config_result. */
             /* The port has its own stable identity. It remains overridable
              * through mqtt_client_id for installations that need a separate
              * device. */
             util::TSNPrintf(out->client_id, sizeof(out->client_id), "switch-ha-native");
             fs::FileHandle file;
             if (R_FAILED(fs::OpenFile(std::addressof(file), "sdmc:/switch/switch-ha-native/config.ini", fs::OpenMode_Read))) {
-                return false;
+                return ConfigResult_Missing;
             }
             ON_SCOPE_EXIT { fs::CloseFile(file); };
 
             s64 size = 0;
             if (R_FAILED(fs::GetFileSize(std::addressof(size), file)) || size <= 0 || size >= 1024) {
-                return false;
+                return ConfigResult_Unreadable;
             }
 
             char data[1024] = {};
             if (R_FAILED(fs::ReadFile(file, 0, data, static_cast<size_t>(size)))) {
-                return false;
+                return ConfigResult_Unreadable;
             }
             data[size] = '\0';
 
@@ -173,7 +183,10 @@ namespace ams {
                 line = end;
             }
             if (out->discovery_prefix[0] == '\0') util::TSNPrintf(out->discovery_prefix, sizeof(out->discovery_prefix), "homeassistant");
-            return out->host[0] != '\0' && out->username[0] != '\0' && out->password[0] != '\0';
+            if (out->host[0] == '\0') return ConfigResult_NoHost;
+            if (out->username[0] == '\0') return ConfigResult_NoUsername;
+            if (out->password[0] == '\0') return ConfigResult_NoPassword;
+            return ConfigResult_Ok;
         }
 
         /* titles.txt is deliberately treated as optional: a valid title ID is
@@ -486,10 +499,8 @@ namespace ams {
              * 30 seconds until a single broker connection has succeeded. */
             const u32 cycle = native::g_status_cycles++;
             native::MqttCredentials credentials;
-            if (!native::LoadMqttCredentials(std::addressof(credentials))) {
-                native::g_mqtt_config_result = -1;
-            } else {
-                native::g_mqtt_config_result = 0;
+            native::g_mqtt_config_result = native::LoadMqttCredentials(std::addressof(credentials));
+            if (native::g_mqtt_config_result == native::ConfigResult_Ok) {
                 if (native::g_tcp_connect_result != 0 && (cycle % 6) == 0) {
                     native::TestBrokerTcp(credentials);
                 }
